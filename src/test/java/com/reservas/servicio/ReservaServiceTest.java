@@ -10,6 +10,10 @@ import com.reservas.modelo.Restaurante;
 import com.reservas.repositorio.ReservaRepositoryEnMemoria;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import com.reservas.excepciones.FueraDeHorarioException;
+import com.reservas.modelo.Turno;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -21,6 +25,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class ReservaServiceTest {
 
     private static final LocalDateTime VIERNES_21H = LocalDateTime.of(2027, 1, 15, 21, 0);
+    private static final LocalDate VIERNES = LocalDate.of(2027,1,15);
 
     private ReservaService servicio;
     private final Cliente ana = new Cliente("Ana", "600111222");
@@ -31,7 +36,11 @@ class ReservaServiceTest {
         Restaurante bar = new Restaurante(
                 "Bar de prueba",
                 List.of(new Mesa(1, 2), new Mesa(2, 4), new Mesa(3, 8)),
-                Duration.ofMinutes(90));
+                Duration.ofMinutes(90),
+                List.of(
+                        new Turno(LocalTime.of(13,0), LocalTime.of(16,0)),
+                        new Turno(LocalTime.of(20,0),LocalTime.of(23,30))
+                ));
         servicio = new ReservaService(bar, new ReservaRepositoryEnMemoria());
     }
 
@@ -58,8 +67,8 @@ class ReservaServiceTest {
 
     @Test
     void franjasContiguasNoSeSolapan() {
-        servicio.reservar(ana, 8, VIERNES_21H);              // 21:00 - 22:30
-        Reserva siguiente = servicio.reservar(luis, 8, VIERNES_21H.plusMinutes(90)); // 22:30
+        servicio.reservar(ana, 8, VIERNES.atTime(13,0));              // 21:00 - 22:30
+        Reserva siguiente = servicio.reservar(luis, 8, VIERNES.atTime(14,30)); // 22:30
         assertEquals(3, siguiente.getMesa().numero());
     }
 
@@ -88,5 +97,39 @@ class ReservaServiceTest {
     @Test
     void cancelarReservaInexistenteFalla() {
         assertThrows(ReservaNoEncontradaException.class, () -> servicio.cancelar(UUID.randomUUID()));
+    }
+
+    @Test
+    void reservaALaHoraDeAperturaFunciona(){
+        assertDoesNotThrow(() -> servicio.reservar(ana, 2, VIERNES.atTime(13,0)));
+    }
+
+    @Test
+    void ultimaReservaDeLaCenaQueAcabaJustoAlCerrarFunciona() {
+        assertDoesNotThrow(() -> servicio.reservar(ana, 2, VIERNES.atTime(22, 0)));
+    }
+
+    @Test
+    void reservaEntreTurnosFalla() {
+        assertThrows(FueraDeHorarioException.class,
+                () -> servicio.reservar(ana, 2, VIERNES.atTime(17, 0)));
+    }
+
+    @Test
+    void reservaDeMadrugadaFalla() {
+        assertThrows(FueraDeHorarioException.class,
+                () -> servicio.reservar(ana, 2, VIERNES.atTime(2, 0)));
+    }
+
+    @Test
+    void reservaQueAcabaTrasElCierreDeMediodiaFalla() {
+        assertThrows(FueraDeHorarioException.class,
+                () -> servicio.reservar(ana, 2, VIERNES.atTime(15, 0)));
+    }
+
+    @Test
+    void reservaQueAcabaTrasElCierreDeNocheFalla() {
+        assertThrows(FueraDeHorarioException.class,
+                () -> servicio.reservar(ana, 2, VIERNES.atTime(23, 0)));
     }
 }
