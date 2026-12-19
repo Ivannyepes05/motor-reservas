@@ -8,6 +8,7 @@ import com.reservas.modelo.Mesa;
 import com.reservas.modelo.Reserva;
 import com.reservas.modelo.Restaurante;
 import com.reservas.repositorio.ReservaRepository;
+import com.reservas.excepciones.FueraDeHorarioException;
 
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -43,6 +44,9 @@ public class ReservaService {
      */
     public Reserva reservar(Cliente cliente, int personas, LocalDateTime inicio) {
         FranjaHoraria franja = new FranjaHoraria(inicio, restaurante.getDuracionReserva());
+
+        if(!restaurante.estaAbierto(franja))
+            throw new FueraDeHorarioException("El restaurante est cerrado el " + inicio);
 
         Mesa mesa = mesasDisponibles(personas, franja).stream()
                 .min(Comparator.comparingInt(Mesa::capacidad))
